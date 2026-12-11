@@ -2,7 +2,44 @@
 
 A successful health check tells us the process loaded a release. Can a browser actually request a ranking? This lab tests both questions against the same Oddyssey image. It uses the public, deterministic `verified.v2` data and requires no external data or model credentials.
 
-**Evidence status.** The Docker rehearsal passed locally against API source `d42d646`. Both templates passed cfn-lint 1.63.0 for us-east-1. The AWS deployment, rollback and recovery times await a live session. The [public demo](https://odd-scout-web.vercel.app) runs on Vercel and Render.
+## AWS field notes · December 11, 2026
+
+These controlled drills ran in us-east-1 on a temporary AWS deployment. The [public demo](https://odd-scout-web.vercel.app) runs on Vercel and Render. The [tested commit](https://github.com/SimonOcampo/ShellHacks2026/commit/4e23db68dcc67a844140f400452260096bed214b) passed the [GitHub Actions rehearsal](https://github.com/SimonOcampo/ShellHacks2026/actions/runs/48880943331). ECR and the running Fargate task reported the same image digest, `sha256:5c32edbcea90e991c0c6d97a75c74279d23583bac471a4ec1023cf8be9304680`. Only task configuration changed between drills.
+
+### Why did the rollout fail while the API kept working?
+
+The candidate pointed to a missing release. CloudWatch showed that the process exited while loading data, before it could serve requests. ECS counted three failed tasks and rolled back automatically. Matching the running task definition to the original proved that the rollback restored the right configuration. The image digest alone could not distinguish the two deployments.
+
+| UTC | Source | Redacted observation |
+| --- | --- | --- |
+| 21:54:21 | Baseline probe | Verified release, 20 ranked candidates, origin allowed |
+| 21:55:26 | CloudWatch | `FileNotFoundError: [Errno 2] No such file or directory: '/app/data/releases/missing.json'` |
+| 21:57:16 and 21:59:32 | Operator probes | All three checks passed during retries |
+| 21:59:33 | ECS service events | `deployment failed: tasks failed to start.` followed by `rolling back to deployment` |
+| 22:00:36 | CloudFormation | `ECS Deployment Circuit Breaker was triggered` |
+| 22:01:20 | CloudFormation | `UPDATE_ROLLBACK_COMPLETE` |
+| 22:01:25 | ECS and operator probe | Original task definition running, same digest, all checks passed |
+
+The first logged failure preceded the passing post-rollback check by **5 min 59 s**. That interval includes retries, stack reconciliation and polling. The probes sampled availability and recorded no failed client requests during this drill.
+
+### Why did a healthy target reject a browser request?
+
+The second deployment completed successfully. The load balancer reported one healthy target, and a direct POST returned 20 cities. The smoke test exited 1 because the preflight for `http://localhost:3000` failed. Inspecting the running task definition revealed that `ODD_ALLOWED_ORIGINS` allowed port 3001. Restoring port 3000 and redeploying the same image fixed the browser policy.
+
+Redacted CloudWatch access logs, UTC. The direct POST and simulated preflight are independent diagnostic requests. A browser would block its POST after a failed preflight.
+
+```text
+22:04:04  POST /api/v1/rankings HTTP/1.1     200 OK
+22:04:04  OPTIONS /api/v1/rankings HTTP/1.1  400 Bad Request
+22:07:14  POST /api/v1/rankings HTTP/1.1     200 OK
+22:07:14  OPTIONS /api/v1/rankings HTTP/1.1  200 OK
+```
+
+The first passing probe followed the failed preflight by **3 min 10 s**. A second probe passed at 22:07:45. ECS reported a completed rollout with one healthy target. This case is why the release check verifies the browser's origin and response headers in addition to the load balancer's health check.
+
+### Teardown evidence
+
+CloudFormation recorded `DELETE_COMPLETE` for the ECS service at 22:11:35 UTC, the ECR repository and log group at 22:11:49, the load balancer at 22:12:38 and the VPC at 22:12:59. Both stacks were gone by 22:13 UTC, within 24 minutes of starting the session. The timestamps above preserve the observations after deletion.
 
 ## What the local rehearsal caught
 
