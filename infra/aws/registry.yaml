@@ -1,0 +1,13 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Disposable private registry for one Oddyssey lab session
+Resources:
+  Registry:
+    Type: AWS::ECR::Repository
+    Properties:
+      ImageTagMutability: IMMUTABLE
+      EmptyOnDelete: true
+Outputs:
+  Repository:
+    Value: !Ref Registry
+  Uri:
+    Value: !GetAtt Registry.RepositoryUri
