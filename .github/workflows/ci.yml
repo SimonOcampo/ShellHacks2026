@@ -1,6 +1,16 @@
 name: P0 acceptance
 on: [push, pull_request]
 jobs:
+  aws-lab:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx cfn-lint==1.63.0 -r us-east-1 -t infra/aws/*.yaml
+      - run: docker build --platform linux/amd64 -t oddyssey:$GITHUB_SHA .
+      - run: python3 infra/aws/rehearse.py oddyssey:$GITHUB_SHA
   verify:
     runs-on: ubuntu-latest
     steps:

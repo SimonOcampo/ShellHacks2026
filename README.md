@@ -4,6 +4,10 @@
 
 # Oddyssey
 
+[AWS deployment and debugging case study](docs/aws-lab.md) · [Try Oddyssey](https://odd-scout-web.vercel.app)
+
+The AWS lab runs the FastAPI image on ECS Fargate. Its two failure drills show how to diagnose a failed startup and a browser request that fails while the load balancer reports a healthy service.
+
 Oddyssey is a public-data market screening tool and a hypothetical fleet-operations simulator. It compares the 20 biggest U.S. metro areas without Waymo Operations or Planned Waymo operations with a dated set of Waymo markets using transparent, configurable public features.
 
 **The product does not assess autonomous-vehicle safety, grant deployment approval, forecast ride-hailing demand, or reproduce Waymo’s private models or operating data.** Scores and simulations are reproducible screening scenarios built from documented data and assumptions.
